@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scorecard de Boxeo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'box-red': '#cc0000',
+                        'box-blue': '#003366',
+                        'dark-bg': '#1a1a1a',
+                        'light-text': '#f0f0f0',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos generales para la aplicación */
+        body {
+            background-color: #1a1a1a;
+            color: #f0f0f0;
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+        }
+
+        /* Estilo para los botones de puntuación táctiles */
+        .score-btn {
+            @apply flex-1 p-3 m-1 text-lg font-bold transition duration-200 ease-in-out transform shadow-lg rounded-xl focus:outline-none focus:ring-4 focus:ring-opacity-50;
+        }
+
+        /* Estilos específicos para la selección de puntaje */
+        .score-selector {
+            @apply w-1/4 p-2 text-xl font-bold rounded-lg transition duration-150;
+        }
+        .score-selector:focus {
+            @apply ring-4 ring-box-red/50;
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- Contenedor Principal Centrado y Responsivo -->
+    <div class="max-w-xl mx-auto">
+        <h1 class="text-3xl font-extrabold text-center mb-6 text-box-red">Puntuación de Boxeo</h1>
+
+        <!-- Configuración Inicial de Asaltos y Nombres -->
+        <div id="config-section" class="bg-dark-bg p-6 rounded-2xl shadow-2xl border border-gray-700 mb-6">
+            
+            <!-- Campos de Nombres -->
+            <div class="mb-4 space-y-3">
+                <label class="block text-sm font-semibold text-box-red">Nombre Esquina Roja</label>
+                <input type="text" id="fighterA-input" placeholder="Ej: Canelo Álvarez" 
+                       class="w-full p-3 bg-gray-700 text-light-text rounded-xl focus:ring-2 focus:ring-box-red border border-box-red/50">
+
+                <label class="block text-sm font-semibold text-box-blue">Nombre Esquina Azul</label>
+                <input type="text" id="fighterB-input" placeholder="Ej: Gennady Golovkin" 
+                       class="w-full p-3 bg-gray-700 text-light-text rounded-xl focus:ring-2 focus:ring-box-blue border border-box-blue/50">
+            </div>
+
+            <!-- Selección de Asaltos y Botón Empezar -->
+            <label for="num-rounds" class="block text-lg font-semibold mb-3 text-light-text pt-4 border-t border-gray-700">
+                Selecciona el Número de Asaltos:
+            </label>
+            <div class="flex space-x-2">
+                <select id="num-rounds" class="flex-grow p-3 bg-gray-700 text-light-text rounded-xl appearance-none focus:ring-2 focus:ring-box-red">
+                    <option value="4">4 Asaltos</option>
+                    <option value="6">6 Asaltos</option>
+                    <option value="8">8 Asaltos</option>
+                    <option value="10">10 Asaltos</option>
+                    <option value="12" selected>12 Asaltos (Estándar)</option>
+                </select>
+                <button onclick="initializeScorecard()"
+                    class="bg-box-red hover:bg-red-700 text-white font-bold py-3 px-6 rounded-xl transition duration-300 shadow-md transform active:scale-95">
+                    Empezar
+                </button>
+            </div>
+        </div>
+
+        <!-- Títulos de Esquina (Ahora actualizados con nombres) -->
+        <div id="corner-names" class="flex justify-between text-center mb-4 font-extrabold text-xl">
+            <div class="w-1/2 p-2 text-box-red bg-box-red/10 rounded-tl-lg rounded-bl-lg truncate">
+                <span id="fighterA-name">ESQUINA ROJA</span>
+            </div>
+            <div class="w-1/2 p-2 text-box-blue bg-box-blue/10 rounded-tr-lg rounded-br-lg truncate">
+                <span id="fighterB-name">ESQUINA AZUL</span>
+            </div>
+        </div>
+
+        <!-- Secciones de Puntuación y Totales -->
+        <div id="scorecard-container" class="space-y-4">
+            <!-- Totales (Siempre visibles) -->
+            <div id="totals-display" class="sticky top-0 z-10 bg-dark-bg p-4 rounded-xl shadow-inner border border-gray-600">
+                <h2 class="text-xl font-bold mb-2 text-center text-light-text">Puntuación Total</h2>
+                <div class="flex justify-between text-center">
+                    <div class="w-1/2 p-2 border-r border-gray-700 text-box-red">
+                        <span class="text-4xl font-extrabold" id="totalA">0</span>
+                        <p class="text-xs font-semibold mt-1" id="totalA-label">Total Roja</p>
+                    </div>
+                    <div class="w-1/2 p-2 text-box-blue">
+                        <span class="text-4xl font-extrabold" id="totalB">0</span>
+                        <p class="text-xs font-semibold mt-1" id="totalB-label">Total Azul</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Aquí se insertarán las tarjetas de asalto -->
+            <div id="rounds-list">
+                <p class="text-center text-gray-400 p-8" id="initial-message">
+                    Selecciona el número de asaltos y presiona "Empezar" para generar la tarjeta.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de Inicialización y Lógica -->
+    <script type="text/javascript">
+        // Variables globales para el estado de la aplicación
+        let totalRounds = 12;
+        let scores = []; // Array para almacenar los puntajes por asalto: [{ round: 1, A: 10, B: 9 }, ...]
+        
+        // Elementos DOM principales
+        const roundsList = document.getElementById('rounds-list');
+        const totalADisplay = document.getElementById('totalA');
+        const totalBDisplay = document.getElementById('totalB');
+        const numRoundsSelect = document.getElementById('num-rounds');
+        const initialMessage = document.getElementById('initial-message');
+        const fighterANameSpan = document.getElementById('fighterA-name');
+        const fighterBNameSpan = document.getElementById('fighterB-name');
+        const fighterAInput = document.getElementById('fighterA-input');
+        const fighterBInput = document.getElementById('fighterB-input');
+
+        /**
+         * Inicializa la tarjeta de puntuación según el número de asaltos seleccionado
+         * y actualiza los nombres de los peleadores.
+         */
+        function initializeScorecard() {
+            // 1. Obtener y actualizar nombres
+            const nameA = fighterAInput.value.trim() || 'ESQUINA ROJA';
+            const nameB = fighterBInput.value.trim() || 'ESQUINA AZUL';
+
+            fighterANameSpan.textContent = nameA.toUpperCase();
+            fighterBNameSpan.textContent = nameB.toUpperCase();
+
+            // Actualizar etiquetas de totales
+            document.getElementById('totalA-label').textContent = `Total ${nameA}`;
+            document.getElementById('totalB-label').textContent = `Total ${nameB}`;
+
+
+            // 2. Inicializar asaltos
+            totalRounds = parseInt(numRoundsSelect.value);
+            scores = [];
+            roundsList.innerHTML = '';
+            initialMessage.classList.add('hidden'); // Ocultar mensaje inicial
+
+            for (let i = 1; i <= totalRounds; i++) {
+                // Inicializar el puntaje de cada asalto a 0-0 (Sin puntuar)
+                scores.push({ round: i, A: 0, B: 0 });
+                const roundCard = createRoundCard(i);
+                roundsList.appendChild(roundCard);
+            }
+
+            // 3. Iniciar con el cálculo de totales (que serán 0)
+            updateTotals();
+        }
+
+        /**
+         * Crea el elemento HTML para la tarjeta de un asalto específico.
+         * @param {number} roundNum - El número del asalto.
+         * @returns {HTMLElement} La tarjeta del asalto.
+         */
+        function createRoundCard(roundNum) {
+            const card = document.createElement('div');
+            card.className = "round-card bg-gray-800 p-4 rounded-xl shadow-lg border border-gray-700";
+            card.id = `round-${roundNum}`;
+
+            card.innerHTML = `
+                <h3 class="text-2xl font-bold mb-3 text-center text-light-text">ASALTO ${roundNum}</h3>
+                
+                <!-- Contenedor para la visualización del puntaje -->
+                <div class="flex justify-between text-center mb-4">
+                    <div class="w-1/2 p-2 text-box-red font-extrabold text-3xl" id="scoreA-${roundNum}">0</div>
+                    <div class="w-1/2 p-2 text-box-blue font-extrabold text-3xl" id="scoreB-${roundNum}">0</div>
+                </div>
+
+                <!-- Botones de Puntuación Rápida -->
+                <div class="flex space-x-2 mb-4">
+                    <button class="score-btn bg-box-red hover:bg-red-700 text-white ring-box-red"
+                        onclick="setScore(${roundNum}, 10, 9)">
+                        Roja Gana (10-9)
+                    </button>
+                    <button class="score-btn bg-box-blue hover:bg-blue-800 text-white ring-box-blue"
+                        onclick="setScore(${roundNum}, 9, 10)">
+                        Azul Gana (9-10)
+                    </button>
+                    <!-- Opciones 10-8 / 8-10 -->
+                    <div class="flex-1 flex space-x-1">
+                        <button class="score-btn bg-yellow-600 hover:bg-yellow-700 text-black ring-yellow-600 flex-1 text-base p-2"
+                            onclick="setScore(${roundNum}, 10, 8)">
+                            Roja (10-8)
+                        </button>
+                        <button class="score-btn bg-yellow-600 hover:bg-yellow-700 text-black ring-yellow-600 flex-1 text-base p-2"
+                            onclick="setScore(${roundNum}, 8, 10)">
+                            Azul (8-10)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Controles de Ajuste Manual (Para 10-8, 10-7 o Penalidades) -->
+                <div class="flex items-center space-x-2 mt-4 pt-3 border-t border-gray-700">
+                    <p class="text-sm font-semibold text-gray-400 w-1/4">Ajuste Manual:</p>
+                    <input type="number" min="7" max="10" value="0" placeholder="Roja" 
+                           id="manualA-${roundNum}" 
+                           class="score-selector bg-gray-700 text-box-red border-box-red/50 text-center"
+                           onchange="handleManualInput(${roundNum})">
+                    <input type="number" min="7" max="10" value="0" placeholder="Azul" 
+                           id="manualB-${roundNum}" 
+                           class="score-selector bg-gray-700 text-box-blue border-box-blue/50 text-center"
+                           onchange="handleManualInput(${roundNum})">
+                    <button class="w-1/4 p-2 text-sm bg-gray-700 hover:bg-gray-600 rounded-lg transform active:scale-95"
+                            onclick="clearRound(${roundNum})">
+                        Limpiar
+                    </button>
+                </div>
+            `;
+            return card;
+        }
+
+        /**
+         * Establece el puntaje de un asalto basado en los botones de puntuación rápida.
+         * @param {number} roundNum - El número del asalto.
+         * @param {number} scoreA - Puntaje para la Esquina Roja.
+         * @param {number} scoreB - Puntaje para la Esquina Azul.
+         */
+        function setScore(roundNum, scoreA, scoreB) {
+            const index = roundNum - 1;
+            if (index < 0 || index >= scores.length) return;
+
+            scores[index].A = scoreA;
+            scores[index].B = scoreB;
+
+            // Limpiar los campos manuales al usar los botones rápidos
+            document.getElementById(`manualA-${roundNum}`).value = scoreA;
+            document.getElementById(`manualB-${roundNum}`).value = scoreB;
+
+            updateRoundDisplay(roundNum);
+            updateTotals();
+        }
+
+        /**
+         * Maneja el cambio en los campos de puntuación manual.
+         * @param {number} roundNum - El número del asalto.
+         */
+        function handleManualInput(roundNum) {
+            const index = roundNum - 1;
+            if (index < 0 || index >= scores.length) return;
+
+            const inputA = document.getElementById(`manualA-${roundNum}`);
+            const inputB = document.getElementById(`manualB-${roundNum}`);
+            
+            // Convertir a número, usando 0 si está vacío o no es válido
+            let scoreA = parseInt(inputA.value) || 0;
+            let scoreB = parseInt(inputB.value) || 0;
+
+            // Asegurar que los puntajes sean válidos (7 a 10)
+            scoreA = Math.max(7, Math.min(10, scoreA));
+            scoreB = Math.max(7, Math.min(10, scoreB));
+
+            // Si ambos son 0 (estado inicial), no hacer nada
+            if (scoreA === 0 && scoreB === 0) {
+                scores[index].A = 0;
+                scores[index].B = 0;
+            } else {
+                scores[index].A = scoreA;
+                scores[index].B = scoreB;
+            }
+
+            // Actualizar los campos visuales si los valores fueron ajustados
+            inputA.value = scores[index].A;
+            inputB.value = scores[index].B;
+
+            updateRoundDisplay(roundNum);
+            updateTotals();
+        }
+
+        /**
+         * Limpia el puntaje de un asalto a 0-0.
+         * @param {number} roundNum - El número del asalto.
+         */
+        function clearRound(roundNum) {
+            setScore(roundNum, 0, 0);
+            document.getElementById(`manualA-${roundNum}`).value = 0;
+            document.getElementById(`manualB-${roundNum}`).value = 0;
+        }
+
+        /**
+         * Actualiza la visualización del puntaje para un asalto específico.
+         * @param {number} roundNum - El número del asalto.
+         */
+        function updateRoundDisplay(roundNum) {
+            const index = roundNum - 1;
+            const roundScore = scores[index];
+
+            const scoreADiv = document.getElementById(`scoreA-${roundNum}`);
+            const scoreBDiv = document.getElementById(`scoreB-${roundNum}`);
+
+            scoreADiv.textContent = roundScore.A;
+            scoreBDiv.textContent = roundScore.B;
+
+            // Resaltar al ganador del asalto
+            const card = document.getElementById(`round-${roundNum}`);
+            card.classList.remove('border-box-red', 'border-box-blue', 'border-yellow-500');
+
+            if (roundScore.A > roundScore.B) {
+                card.classList.add('border-box-red');
+            } else if (roundScore.B > roundScore.A) {
+                card.classList.add('border-box-blue');
+            } else if (roundScore.A > 0) {
+                 // Puntaje igual (e.g., 10-10, 9-9)
+                card.classList.add('border-yellow-500');
+            }
+        }
+
+        /**
+         * Calcula y actualiza los puntajes totales de ambos luchadores.
+         */
+        function updateTotals() {
+            let totalA = 0;
+            let totalB = 0;
+
+            scores.forEach(score => {
+                totalA += score.A;
+                totalB += score.B;
+            });
+
+            totalADisplay.textContent = totalA;
+            totalBDisplay.textContent = totalB;
+
+            // Determinar el ganador general y aplicar animación
+            const winnerText = document.getElementById('totals-display');
+            winnerText.classList.remove('ring-4', 'ring-box-red', 'ring-box-blue', 'ring-yellow-500');
+            
+            if (totalA > totalB) {
+                winnerText.classList.add('ring-4', 'ring-box-red');
+            } else if (totalB > totalA) {
+                winnerText.classList.add('ring-4', 'ring-box-blue');
+            } else if (totalA > 0) {
+                winnerText.classList.add('ring-4', 'ring-yellow-500');
+            }
+        }
+        
+        // Inicializar el Scorecard al cargar la página (con 12 asaltos por defecto)
+        window.onload = initializeScorecard;
+
+    </script>
+</body>
+</html>
